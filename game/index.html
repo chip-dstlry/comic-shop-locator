@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NO BACKUP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#05060a;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e8e6e0;}
+  #c{display:block;width:100%;height:100%;}
+  .hidden{display:none!important;}
+
+  /* HUD */
+  #hud{position:fixed;inset:0;pointer-events:none;}
+  #crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;}
+  #crosshair:before,#crosshair:after{content:"";position:absolute;background:#e8e6e0;opacity:.85;}
+  #crosshair:before{left:6px;top:0;width:2px;height:14px;}
+  #crosshair:after{left:0;top:6px;width:14px;height:2px;}
+  #hitmarker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);width:22px;height:22px;opacity:0;transition:opacity .25s;}
+  #hitmarker:before,#hitmarker:after{content:"";position:absolute;background:#ff5a4e;}
+  #hitmarker:before{left:10px;top:0;width:2px;height:22px;}
+  #hitmarker:after{left:0;top:10px;width:22px;height:2px;}
+  #vignette{position:absolute;inset:0;box-shadow:inset 0 0 180px 60px rgba(200,20,20,.0);transition:box-shadow .15s;}
+  #lowhp{position:absolute;inset:0;box-shadow:inset 0 0 220px 80px rgba(160,0,0,.55);opacity:0;animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:.25}50%{opacity:.7}}
+
+  .panel{background:rgba(8,10,16,.82);border:1px solid rgba(255,255,255,.14);border-left:3px solid #ffb62e;border-radius:4px;padding:10px 14px;backdrop-filter:blur(3px);}
+  #objective{position:absolute;top:18px;left:18px;max-width:380px;}
+  #objective .tag{font-size:11px;letter-spacing:.18em;color:#ffb62e;text-transform:uppercase;}
+  #objective .txt{font-size:15px;margin-top:3px;}
+  #evct{font-size:12px;color:#9fb4c8;margin-top:4px;}
+
+  #stats{position:absolute;bottom:18px;left:18px;display:flex;gap:14px;align-items:flex-end;}
+  .stat{min-width:120px;}
+  .stat .lbl{font-size:10px;letter-spacing:.16em;color:#8b94a3;text-transform:uppercase;}
+  .stat .val{font-size:26px;font-weight:700;line-height:1.05;}
+  #hpbar{width:150px;height:6px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:5px;overflow:hidden;}
+  #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#ff5a4e,#ffb62e);transition:width .2s;}
+  #ammoval small{font-size:13px;color:#8b94a3;font-weight:400;}
+
+  #radio{position:absolute;bottom:18px;right:18px;max-width:420px;text-align:right;font-size:14px;}
+  #radio .line{margin-top:6px;padding:7px 12px;display:inline-block;background:rgba(8,10,16,.78);border-right:3px solid #4ea0ff;border-radius:4px;color:#cfe0f0;}
+  #radio .line b{color:#4ea0ff;font-weight:600;}
+
+  #prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:15px;background:rgba(8,10,16,.85);border:1px solid rgba(255,255,255,.2);padding:8px 16px;border-radius:4px;}
+  #prompt b{color:#ffb62e;}
+
+  /* Overlays */
+  .overlay{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%, rgba(12,16,26,.92), rgba(3,4,8,.97));display:flex;align-items:center;justify-content:center;z-index:10;}
+  .overlay .inner{max-width:640px;padding:40px;text-align:center;}
+  h1.logo{font-size:64px;margin:0;letter-spacing:.06em;font-weight:900;color:#fff;text-shadow:0 0 24px rgba(255,90,60,.55),0 0 60px rgba(255,140,40,.3);}
+  h1.logo span{color:#ff5a4e;}
+  .tagline{color:#9fb4c8;font-size:15px;margin-top:10px;font-style:italic;}
+  .brief{text-align:left;font-size:14px;line-height:1.55;color:#c8cdd6;margin:26px 0;border-left:3px solid #ffb62e;padding-left:16px;}
+  .brief b{color:#ffb62e;}
+  .controls{font-size:12.5px;color:#8b94a3;margin-top:18px;line-height:1.8;}
+  .controls b{color:#e8e6e0;}
+  .btn{pointer-events:auto;display:inline-block;margin-top:26px;padding:13px 42px;font-size:16px;font-weight:700;letter-spacing:.12em;color:#0a0c12;background:#ffb62e;border:none;border-radius:3px;cursor:pointer;text-transform:uppercase;}
+  .btn:hover{background:#ffd06a;}
+
+  /* Evidence modal */
+  #evmodal .inner{max-width:560px;text-align:left;}
+  #evmodal .etag{font-size:11px;letter-spacing:.2em;color:#ff5a4e;text-transform:uppercase;}
+  #evmodal h2{margin:6px 0 14px;font-size:26px;color:#fff;}
+  #evmodal p{font-size:15px;line-height:1.6;color:#c8cdd6;}
+
+  #endstats{display:flex;gap:30px;justify-content:center;margin:24px 0;}
+  #endstats div{text-align:center;}
+  #endstats .lbl{font-size:10px;letter-spacing:.16em;color:#8b94a3;text-transform:uppercase;}
+  #endstats .val{font-size:30px;font-weight:800;color:#ffb62e;}
+  #verdict{font-size:16px;color:#cfe0f0;line-height:1.6;margin-top:6px;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="vignette"></div>
+  <div id="lowhp" style="opacity:0"></div>
+  <div id="crosshair"></div>
+  <div id="hitmarker"></div>
+  <div id="objective" class="panel">
+    <div class="tag">Objective</div>
+    <div class="txt" id="objtxt">Investigate the crime scene</div>
+    <div id="evct">Evidence: 0 / 3</div>
+  </div>
+  <div id="stats">
+    <div class="stat"><div class="lbl">Condition</div><div class="val" id="hpval">100</div><div id="hpbar"><div id="hpfill"></div></div></div>
+    <div class="stat"><div class="lbl">Sidearm</div><div class="val" id="ammoval">12 <small>/ 36</small></div></div>
+  </div>
+  <div id="radio"></div>
+  <div id="prompt" class="hidden"></div>
+</div>
+
+<div id="intro" class="overlay">
+  <div class="inner">
+    <h1 class="logo">NO <span>BACKUP</span></h1>
+    <div class="tagline">In a city with no backup, intervene — or watch the streets decide who survives.</div>
+    <div class="brief">
+      Los Angeles, 2031. The department pulled out of Westlake eight months ago. Tonight your former partner, <b>Det. Maya Ortiz</b>, was found dead in the alley off Loma Drive — the fourth body in a pattern nobody upstairs wants to see.<br><br>
+      You turned in the badge. You kept the instincts. Work the scene before <b>Vanguard Civil Protection</b> arrives to scrub it.
+    </div>
+    <div class="controls">
+      <b>WASD</b> move &nbsp;·&nbsp; <b>Mouse</b> look &nbsp;·&nbsp; <b>Click</b> fire &nbsp;·&nbsp; <b>R</b> reload &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>E</b> interact
+    </div>
+    <button class="btn" id="startbtn">Begin Investigation</button>
+  </div>
+</div>
+
+<div id="evmodal" class="overlay hidden">
+  <div class="inner panel">
+    <div class="etag">Evidence Logged</div>
+    <h2 id="evtitle"></h2>
+    <p id="evbody"></p>
+    <button class="btn" id="evclose">Continue</button>
+  </div>
+</div>
+
+<div id="endscreen" class="overlay hidden">
+  <div class="inner">
+    <h1 class="logo" style="font-size:44px" id="endtitle">CASE OPEN</h1>
+    <div id="verdict"></div>
+    <div id="endstats">
+      <div><div class="lbl">Evidence</div><div class="val" id="s_ev">3/3</div></div>
+      <div><div class="lbl">Accuracy</div><div class="val" id="s_acc">0%</div></div>
+      <div><div class="lbl">Time</div><div class="val" id="s_time">0:00</div></div>
+    </div>
+    <div class="tagline">END OF DEMO — NO BACKUP · a narrative FPS set in a Los Angeles that has to police itself.</div>
+    <button class="btn" id="restartbtn">Replay Demo</button>
+  </div>
+</div>
+
+<div id="deadscreen" class="overlay hidden">
+  <div class="inner">
+    <h1 class="logo" style="font-size:44px">NO <span>BACKUP</span> CAME</h1>
+    <div class="tagline">The scene gets scrubbed. The pattern stays buried. Nobody files a report.</div>
+    <button class="btn" id="retrybtn">Try Again</button>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
