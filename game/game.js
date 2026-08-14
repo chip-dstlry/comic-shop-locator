@@ -365,9 +365,25 @@
   function hitmarker() { $('hitmarker').style.opacity = 1; hmTimer = 0.15; }
 
   // ---------------------------------------------------------------- input
+  // Pointer lock can be unavailable in sandboxed iframes; fall back to raw
+  // movementX/Y deltas with the cursor hidden.
+  var lockFallback = false;
+  function requestLock() {
+    try { if (canvas.requestPointerLock) canvas.requestPointerLock(); } catch (err) {}
+    setTimeout(function () {
+      if (document.pointerLockElement !== canvas && !STATE.paused) {
+        lockFallback = true;
+        canvas.style.cursor = 'none';
+        hidePrompt();
+      }
+    }, 600);
+  }
+  function lookActive() {
+    return document.pointerLockElement === canvas || (lockFallback && !STATE.paused);
+  }
   var yaw = 0, pitch = 0;
   document.addEventListener('mousemove', function (e) {
-    if (document.pointerLockElement !== canvas) return;
+    if (!lookActive()) return;
     yaw -= e.movementX * 0.0021;
     pitch -= e.movementY * 0.0021;
     pitch = Math.max(-1.45, Math.min(1.45, pitch));
@@ -382,12 +398,12 @@
   document.addEventListener('keyup', function (e) { STATE.keys[e.code] = false; });
   canvas.addEventListener('mousedown', function (e) {
     if (STATE.paused) return;
-    if (document.pointerLockElement !== canvas) { canvas.requestPointerLock(); return; }
+    if (document.pointerLockElement !== canvas && !lockFallback) { requestLock(); return; }
     if (e.button === 0) fire();
   });
   document.addEventListener('pointerlockchange', function () {
     // if the player escapes pointer lock mid-game, show a resume hint via prompt
-    if (document.pointerLockElement !== canvas && !STATE.paused && STATE.phase !== 'intro') {
+    if (document.pointerLockElement !== canvas && !lockFallback && !STATE.paused && STATE.phase !== 'intro') {
       showPrompt('Click to resume');
     } else if (STATE.phase === 'combat' || STATE.phase === 'investigate') {
       hidePrompt();
@@ -540,7 +556,7 @@
   $('evclose').addEventListener('click', function () {
     evmodal.classList.add('hidden');
     STATE.paused = false;
-    canvas.requestPointerLock();
+    requestLock();
     if (STATE.evCount >= 3 && STATE.phase === 'investigate') startCombat();
   });
 
@@ -597,7 +613,7 @@
     STATE.paused = false;
     STATE.phase = 'investigate';
     STATE.startedAt = performance.now();
-    canvas.requestPointerLock();
+    requestLock();
     setObjective('Work Maya’s crime scene — find 3 pieces of evidence');
     radio('Marisol (Westlake CIT)', 'Scene’s past the tape, west side. I’m sorry about Maya. Work fast — Vanguard logged a “sanitation” ticket for this block.', 12000);
   });
